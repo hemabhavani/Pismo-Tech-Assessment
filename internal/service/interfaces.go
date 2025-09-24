@@ -11,4 +11,5 @@ type AccountService interface {
 // TransactionService interface for transaction business logic
 type TransactionService interface {
 	CreateTransaction(request *models.CreateTransactionRequest) (*models.TransactionResponse, error)
+	GetTransactionsByAccount(accountID int) ([]*models.Transaction, error)
 }

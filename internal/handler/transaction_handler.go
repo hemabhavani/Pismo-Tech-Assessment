@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"strconv"
 
 	"Pismo-Tech-Assessment/internal/models"
 	"Pismo-Tech-Assessment/internal/service"
@@ -56,4 +57,45 @@ func (h *TransactionHandler) CreateTransaction(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, response)
+}
+
+// GetTransactionsByAccount retrieves all transactions for an account
+// @Summary Get transactions by account ID
+// @Description Retrieve all transactions for a specific account
+// @Tags transactions
+// @Accept json
+// @Produce json
+// @Param accountId path int true "Account ID"
+// @Success 200 {array} models.TransactionResponse
+// @Failure 400 {object} ErrorResponse
+// @Failure 404 {object} ErrorResponse
+// @Failure 500 {object} ErrorResponse
+// @Router /accounts/{accountId}/transactions [get]
+func (h *TransactionHandler) GetTransactionsByAccount(c *gin.Context) {
+	accountIDStr := c.Param("accountId")
+
+	accountID, err := strconv.Atoi(accountIDStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, ErrorResponse{
+			Error: "Invalid account ID",
+		})
+		return
+	}
+
+	response, err := h.transactionService.GetTransactionsByAccount(accountID)
+	if err != nil {
+		statusCode := http.StatusInternalServerError
+		if isNotFoundError(err) {
+			statusCode = http.StatusNotFound
+		} else if isValidationError(err) {
+			statusCode = http.StatusBadRequest
+		}
+
+		c.JSON(statusCode, ErrorResponse{
+			Error: err.Error(),
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, response)
 }

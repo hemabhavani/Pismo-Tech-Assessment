@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"log"
 
 	"Pismo-Tech-Assessment/internal/models"
 	"Pismo-Tech-Assessment/internal/repository"
@@ -45,10 +46,58 @@ func (s *transactionService) CreateTransaction(request *models.CreateTransaction
 		AccountID:       account.AccountID,
 		OperationTypeID: request.OperationTypeID,
 		Amount:          processedAmount,
+		Balance:         processedAmount,
+	}
+	dbtx, err := s.transactionRepo.BeginTx()
+	if err != nil {
+		return nil, err
 	}
 
+	defer func() {
+		if dbtx == nil {
+			return
+		}
+		if err != nil {
+			dbtx.Rollback()
+		} else {
+			dbtx.Commit()
+		}
+	}()
+
+	if !models.IsDebitOperation(request.OperationTypeID) {
+
+		creditAmount := request.Amount
+		//discharge
+		unpaidTxs, err := s.transactionRepo.GetDebitTranscations(dbtx, request.AccountID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to fetch debit transactions: %w", err)
+		}
+
+		for _, tx := range unpaidTxs {
+
+			if creditAmount <= 0 {
+				break
+			}
+
+			debitAmount := tx.Balance * (-1)
+			if creditAmount > debitAmount {
+				tx.Balance = 0
+				creditAmount = creditAmount - debitAmount
+			} else {
+				tx.Balance = tx.Balance + creditAmount
+				creditAmount = 0
+			}
+			// update the tx in db
+			log.Print("calling UpdateTransactionBalance ")
+			err = s.transactionRepo.UpdateTransactionBalance(dbtx, tx.TransactionID, tx.Balance)
+			if err != nil {
+				return nil, fmt.Errorf("failed to update balance in transactions: %w", err)
+			}
+		}
+		transaction.Balance = creditAmount
+	}
 	// Save to database
-	if err := s.transactionRepo.Create(transaction); err != nil {
+	if err := s.transactionRepo.Create(dbtx, transaction); err != nil {
 		return nil, fmt.Errorf("failed to create transaction: %w", err)
 	}
 
@@ -58,6 +107,7 @@ func (s *transactionService) CreateTransaction(request *models.CreateTransaction
 		AccountID:       transaction.AccountID,
 		OperationTypeID: transaction.OperationTypeID,
 		Amount:          transaction.Amount,
+		Balance:         transaction.Balance,
 		EventDate:       transaction.EventDate,
 	}, nil
 }
@@ -91,4 +141,26 @@ func (s *transactionService) validateCreateTransactionRequest(request *models.Cr
 	}
 
 	return nil
+}
+
+// GetTransactionsByAccount retrieves all transactions for an account
+func (s *transactionService) GetTransactionsByAccount(accountID int) ([]*models.Transaction, error) {
+	// Validate account ID
+	if accountID <= 0 {
+		return nil, fmt.Errorf("invalid account ID")
+	}
+
+	// Validate account exists
+	_, err := s.accountRepo.GetByID(accountID)
+	if err != nil {
+		return nil, fmt.Errorf("account not found: %w", err)
+	}
+
+	// Get transactions from repository
+	transactions, err := s.transactionRepo.GetByAccountID(accountID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get transactions: %w", err)
+	}
+
+	return transactions, nil
 }

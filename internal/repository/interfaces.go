@@ -1,6 +1,9 @@
 package repository
 
-import "Pismo-Tech-Assessment/internal/models"
+import (
+	"Pismo-Tech-Assessment/internal/models"
+	"database/sql"
+)
 
 // AccountRepository interface for account operations
 type AccountRepository interface {
@@ -11,5 +14,9 @@ type AccountRepository interface {
 
 // TransactionRepository interface for transaction operations
 type TransactionRepository interface {
-	Create(transaction *models.Transaction) error
+	Create(tx *sql.Tx, transaction *models.Transaction) error
+	GetByAccountID(accountID int) ([]*models.Transaction, error)
+	GetDebitTranscations(tx *sql.Tx, accountID int) ([]*models.Transaction, error)
+	UpdateTransactionBalance(tx *sql.Tx, transactionID int, balance float64) error
+	BeginTx() (*sql.Tx, error)
 }

@@ -20,6 +20,7 @@ CREATE TABLE transactions (
     account_id INTEGER NOT NULL,
     operation_type_id INTEGER NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
+    balance DECIMAL(10,2) NOT NULL,
     event_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

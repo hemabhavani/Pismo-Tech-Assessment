@@ -18,8 +18,7 @@ func setupAccountRoutes(rg *gin.RouterGroup, handler *handler.AccountHandler) {
 	{
 		accounts.POST("", handler.CreateAccount)
 		accounts.GET("/:accountId", handler.GetAccount)
-		// Note: /accounts/:accountId/transactions is handled in setupTransactionRoutes
-		// for better separation of concerns
+
 	}
 }
 
@@ -28,6 +27,7 @@ func setupTransactionRoutes(rg *gin.RouterGroup, handler *handler.TransactionHan
 	transactions := rg.Group("/transactions")
 	{
 		transactions.POST("", handler.CreateTransaction)
+		transactions.GET("/:accountId/transactions", handler.GetTransactionsByAccount)
 	}
 
 }
